@@ -1,0 +1,27 @@
+﻿# Outputs, caches & local data
+/build/
+/outputs/
+/runs/
+/checkpoints/
+/data/
+
+# Python caches & packaging
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+.venv/
+venv/
+
+# Model weights & local environment
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

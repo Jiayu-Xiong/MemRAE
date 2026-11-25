@@ -1,0 +1,14 @@
+frontend_config: configs/memrae_16l.yaml
+w_dim: 768
+grad_checkpoint: true
+
+optimizer:
+  transformer_lr: 5.0e-5
+  adapter_lr: 2.0e-4
+  betas: [0.9, 0.99]
+  weight_decay: 0.01
+  warmup_steps: 1000
+  ema_decay: 0.999
+
+sampling:
+  euler_steps: 20

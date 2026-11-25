@@ -1,0 +1,34 @@
+backbone:
+  width: 768
+  heads: 16
+  neck_depth: 12
+  decoder_depth: 16
+  latent_tokens: 1024
+  patch_size: 16
+  height: 272
+  width_pixels: 480
+  feature_dim: 1024
+  dinov3_last_layers: 7
+  attention_backend: sdpa
+
+memory:
+  capacity: 16320
+  recall: 2040
+  recent_frames: 4
+  reference_frames: 8
+  block_size: 16
+  admission_interval: 8
+  use_coverage_novelty: true
+  max_writes: 510
+  score_width: 64
+  temperature: 0.5
+  redundancy_weight: 0.5
+  surprise_window: 128
+  surprise_quantile: 0.8
+  value_ema: 0.9
+  value_checks: 1
+  merge_candidates: 128
+  merge_ray_cosine: 0.995
+  merge_feature_cosine: 0.95
+  merge_origin_distance: 0.05
+  checkpoint_neck: true

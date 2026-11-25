@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memrae"
+version = "0.1.0"
+description = "Short-Long Memory Cooperation for Streaming Scene Reconstruction"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+  "torch>=2.4",
+  "transformers>=4.46",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dit = ["diffusers>=0.31", "accelerate>=0.34"]
+lpips = ["lpips>=0.1.4"]
+dev = ["pytest>=8.0"]
+
+[project.urls]
+Repository = "https://github.com/Jiayu-Xiong/MemRAE"
+
+[tool.setuptools.packages.find]
+include = ["memrae*"]

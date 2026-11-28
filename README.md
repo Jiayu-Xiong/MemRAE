@@ -16,16 +16,16 @@
 
 Official PyTorch implementation of **Short–Long Memory Cooperation for Streaming Scene Reconstruction**.
 
-MemRAE decouples continual scene integration from persistent long-horizon storage by pairing a fixed-size, directly renderable **short-term working latent** ($W_t$) with a capacity-bounded **long-term geometric patch bank** ($\mathcal{M}_t$), enabling causal streaming 3D reconstruction with horizon-independent novel-view query latency.
+MemRAE pairs a fixed-size, directly renderable **short-term working latent** ($W_t$) with a capacity-bounded **long-term geometric patch bank** ($\mathcal{M}_t$) for causal streaming 3D reconstruction.
 
-**A new fidelity–efficiency trade-off.** MemRAE targets long-horizon online 3D settings—such as interactive streaming rendering, continuous spatial exploration, and embodied perception—that simultaneously demand persistent recall across distant revisits and strict, horizon-independent query latency. In this regime, it achieves higher long-horizon fidelity than purely compressed recurrent states (which gradually overwrite distant geometry) and higher query efficiency than retrieval-at-query pipelines (whose query cost scales with history), because historical patches are absorbed into $W_t$ only at block boundaries while novel-view rendering stays strictly $O(1)$ read-only on $W_t$.
+**A new fidelity–efficiency trade-off.** Many online 3D applications, such as interactive streaming rendering, spatial exploration, and embodied perception, require both long-horizon recall across revisits and constant-time novel-view rendering. Purely compressed recurrent states gradually overwrite older geometry, while query-time retrieval pipelines incur growing query cost as the stream lengthens. MemRAE bridges this gap: historical patches are recalled into $W_t$ only at block boundaries, and novel-view rendering decodes $W_t$ read-only in $O(1)$ time.
 
 ## Overview
 
-- **Short-term working latent ($W_t \in \mathbb{R}^{1024 \times 768}$):** Fixed-budget recurrent scene representation rendered directly by the decoder at constant query latency, independent of stream length.
-- **Long-term geometric patch bank ($\mathcal{M}_t$, $|\mathcal{M}_t| \le C_M$):** Stores sparse DINOv3 patch features, anchor-relative camera geometry, and source-view RGB strictly for bounded source-view utility refresh (held-out query RGB never enters the bank).
-- **Causal block-boundary cooperation:** Every $\Delta_{\mathrm{adm}}$ frames, pre-update rendering residuals (augmented with geometric ray-coverage novelty on the 16-layer configuration) gate patch admission; compatibility-gated merging, isolated-viewpoint protection, and low-utility eviction enforce the memory cap. At block boundaries ($B = 16$), recalled historical patches and recent frames jointly update $W_{t-1} \rightarrow W_t$. Novel-view queries decode $W_t$ read-only without touching $\mathcal{M}_t$.
-- **Optional generative decoding ($W \rightarrow \text{SD3.5 DiT}$):** Single-stream SD3.5-Medium DiT conditioned solely on frozen $W_t$ and rescaled target Plücker rays via shifted rectified flow (`FLOW_SHIFT = 1.5`).
+- **Short-term working latent ($W_t \in \mathbb{R}^{1024 \times 768}$):** Fixed-size recurrent scene state decoded directly into novel views with constant query latency.
+- **Long-term geometric patch bank ($\mathcal{M}_t$, $|\mathcal{M}_t| \le C_M$):** Stores sparse DINOv3 patch features, anchor-relative camera geometry, and source-view RGB for bounded utility refresh.
+- **Causal block-boundary cooperation:** Every $\Delta_{\mathrm{adm}}$ frames, pre-update rendering residuals and ray-coverage novelty (16L config) select new patches. Compatibility-gated merging, isolated-viewpoint protection, and low-utility eviction keep $|\mathcal{M}_t| \le C_M$. At each block boundary ($B = 16$), recalled patches and recent frames update $W_{t-1} \rightarrow W_t$; novel-view queries decode $W_t$ alone.
+- **Generative decoding ($W \rightarrow \text{SD3.5 DiT}$, optional):** Single-stream SD3.5-Medium DiT conditioned on frozen $W_t$ and rescaled target Plücker rays via shifted rectified flow (`FLOW_SHIFT = 1.5`).
 
 ```text
   Posed Stream (I_t, T_t, K_t)
@@ -72,13 +72,13 @@ pip install -e .
 pip install -e ".[lpips,dit,dev]"
 ```
 
-**External pretrained weights (not bundled in this repository):**
+**External weights:**
 - **Frozen visual encoder:** Local HuggingFace-format DINOv3 ViT-L/16 directory passed via `--dinov3-weights` (the last 7 LayerNormed hidden states are summed).
 - **Generative decoder (optional):** Local Stable Diffusion 3.5 Medium directory (with `transformer/` and `vae/`) passed via `--sd3-path`.
 
 ## Pretrained Checkpoints
 
-EMA checkpoints will be linked below once mirrored:
+Release EMA checkpoints:
 
 | Checkpoint | Config | Description | Size | SHA-256 (prefix) | Download |
 | :--- | :--- | :--- | ---: | :--- | :---: |
@@ -87,13 +87,13 @@ EMA checkpoints will be linked below once mirrored:
 | `memrae_16l_randneck_4k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (random neck init, 4k EMA) | 780.1 MiB | `84d06e1a7bc97214` | *Coming soon* |
 | `memrae_w2dit_sd35_12k_ema.pt` | `configs/w2dit_sd35.yaml` | $W \rightarrow \text{SD3.5 DiT}$ (12k EMA) | 5,616.9 MiB | `a322a5c9c502c4bb` | *Coming soon* |
 
-> **Loading note:** MemRAE checkpoints store EMA weights under `"ema_model"` (handled automatically by `scripts/demo_streaming.py` and `scripts/train_memrae.py`). The DiT EMA checkpoint stores weights under `"state"` and should be loaded with `torch.load(..., map_location="cpu", weights_only=False)["state"]` into `WDiTDecoder`.
+> **Loading note:** MemRAE checkpoints store EMA weights under `"ema_model"` (handled automatically by `scripts/demo_streaming.py` and `scripts/train_memrae.py`). The DiT EMA checkpoint stores weights under `"state"` and loads into `WDiTDecoder` via `torch.load(..., map_location="cpu", weights_only=False)["state"]`.
 
 ## Quick Start
 
-### 1. Synthetic Smoke Test (No Weights or Data Required)
+### 1. Synthetic Smoke Test
 
-Verify the installation and streaming pipeline end-to-end on CPU or GPU:
+Run an end-to-end check on CPU or GPU (no external weights or data needed):
 
 ```bash
 python scripts/demo_streaming.py --synthetic
@@ -131,7 +131,7 @@ python scripts/demo_streaming.py \
 `scripts/train_memrae.py` expects a `--dataset-pt` file containing a list of episode dicts, each with keys `rgb [T, 3, 272, 480]`, `c2w [T, 4, 4]`, `K [T, 3, 3]`, `query_rgb [V, 3, 272, 480]`, `query_c2w [V, 4, 4]`, `query_K [V, 3, 3]`, and optional `query_mask [V, 1, 272, 480]`.
 
 ```bash
-# Synthetic training smoke test (no external weights or dataset required)
+# Synthetic smoke test
 python scripts/train_memrae.py --synthetic --steps 5
 
 # Bounded TBPTT training (default: detach recurrent state every --tbptt-blocks blocks)
@@ -236,7 +236,7 @@ MemRAE/
 
 ## Contract Tests
 
-Run the self-contained CPU/GPU contract suite (verifies SE(3) ray invariance, causal warmup normalization, admission stride & bank capacity bounds, read-only queries, checkpoint key round-trips, TBPTT & full-sequence gradient flow, path switches, and shifted rectified flow):
+Run the CPU/GPU contract test suite covering geometry, causality, dual-memory updates, TBPTT / full-sequence gradients, and DiT flow matching:
 
 ```bash
 pytest -v tests/test_memrae_contracts.py

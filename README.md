@@ -77,6 +77,18 @@ python scripts/demo_streaming.py \
 
 Inference-time path switches (`a_s`, `a_l`) can be toggled via `--disable-short-state` and `--disable-long-bank`, and bank capacity or admission interval can be overridden via `--capacity 4080` or `--admission-interval 8`.
 
+## Training
+
+Run block-recurrent training with bounded TBPTT (default) or full-sequence backpropagation (`--full-sequence`, no detach across blocks):
+
+```bash
+python scripts/train_memrae.py \
+  --config configs/memrae_16l.yaml \
+  --dinov3-weights /path/to/dinov3-vitl16 \
+  --dataset-pt /path/to/episodes.pt \
+  --full-sequence
+```
+
 ## Contract Tests
 
 ```bash

@@ -134,6 +134,18 @@ def test_path_switches_tbptt_and_straight_through_gradients() -> None:
     assert model.write_score[0].weight.grad is not None
     assert model.coverage_alpha.grad is not None
 
+    # Full-sequence propagation across multiple blocks without TBPTT detaches.
+    model.zero_grad(set_to_none=True)
+    state_fs = model.initial_state(1, torch.device("cpu"), torch.float32, c2w[:, 0])
+    for t in range(8):
+        feat = torch.randn(1, 1, n_patches, cfg.backbone.feature_dim)
+        rgb = torch.rand(1, 3, h, w)
+        state_fs, _ = model.observe(feat, rgb, c2w[:, t], K[:, t], state_fs, use_short_state=True, use_long_bank=True)
+    model.query(state_fs, c2w[:, :1], K[:, :1]).square().mean().backward()
+    assert model.write_score[0].weight.grad is not None
+    assert model.recall_score[0].weight.grad is not None
+    assert model.backbone.neck.latent_tokens.grad is not None
+
     model.eval()
     for a_s, a_l in [(True, False), (False, True), (False, False)]:
         s_sw = model.initial_state(1, torch.device("cpu"), torch.float32, c2w[:, 0])

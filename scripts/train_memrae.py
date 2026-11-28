@@ -26,7 +26,7 @@ from memrae import (
 def load_pretrained_backbone(backbone: MemRAEBackbone, ckpt_path: str | Path) -> None:
     """Load backbone/decoder weights from either a standalone backbone or a full MemRAE checkpoint."""
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    raw_sd = ckpt.get("ema_model", ckpt.get("model", ckpt))
+    raw_sd = ckpt.get("ema_model", ckpt.get("ema_state", ckpt.get("model", ckpt)))
     if not isinstance(raw_sd, dict):
         raise ValueError(f"Expected state_dict mapping in {ckpt_path}, got {type(raw_sd)}")
 
@@ -74,16 +74,17 @@ def train_episode_tbptt(
     *,
     block_size: int,
     tbptt_blocks: int = 2,
+    full_sequence: bool = False,
     beta_perc: float = 1.0,
 ) -> dict[str, float]:
-    """Run block-recurrent TBPTT across posed episodes while detaching recurrent state per window."""
+    """Run block-recurrent training with bounded TBPTT or full-sequence gradients (no detach)."""
     device = next(model.parameters()).device
     b = len(episodes)
     t_len = episodes[0]["rgb"].shape[0]
     if t_len % block_size != 0:
         raise ValueError("Episode length must be a multiple of block_size")
-    if tbptt_blocks < 1:
-        raise ValueError("tbptt_blocks must be >= 1")
+    if not full_sequence and tbptt_blocks < 1:
+        raise ValueError("tbptt_blocks must be >= 1 unless full_sequence=True")
 
     obs_feats = []
     with torch.no_grad():
@@ -98,7 +99,7 @@ def train_episode_tbptt(
 
     optimizer.zero_grad(set_to_none=True)
     for blk in range(n_blocks):
-        if blk > 0 and blk % tbptt_blocks == 0:
+        if not full_sequence and blk > 0 and blk % tbptt_blocks == 0:
             states = [model.detach_for_tbptt(s) for s in states]
 
         start = blk * block_size
@@ -129,6 +130,9 @@ def train_episode_tbptt(
                 decoder_provider=provider,
             )
 
+        if full_sequence and blk < n_blocks - 1:
+            continue
+
         for i in range(b):
             q_c2w = episodes[i]["query_c2w"].to(device)
             q_K = episodes[i]["query_K"].to(device)
@@ -143,10 +147,11 @@ def train_episode_tbptt(
             else:
                 window_losses.append(masked_l1_only(pred, q_rgb, q_mask))
 
-        is_window_end = ((blk + 1) % tbptt_blocks == 0) or (blk == n_blocks - 1)
+        is_window_end = full_sequence or ((blk + 1) % tbptt_blocks == 0) or (blk == n_blocks - 1)
         if is_window_end:
             win_loss = torch.stack(window_losses).mean()
-            (win_loss * (len(window_losses) / float(n_blocks * b))).backward()
+            scale = 1.0 if full_sequence else (len(window_losses) / float(n_blocks * b))
+            (win_loss * scale).backward()
             scalar_losses.append(float(win_loss.detach().item()))
             window_losses.clear()
 
@@ -182,6 +187,7 @@ def main() -> None:
     p.add_argument("--pretrained-decoder", type=str, default=None, help="Optional pretrained backbone/decoder checkpoint")
     p.add_argument("--steps", type=int, default=100)
     p.add_argument("--tbptt-blocks", type=int, default=2)
+    p.add_argument("--full-sequence", action="store_true", help="Propagate gradients across all blocks without TBPTT detaches")
     p.add_argument("--lr", type=float, default=5e-5)
     p.add_argument("--no-lpips", action="store_true", help="Disable VGG LPIPS (automatically disabled in --synthetic mode)")
     p.add_argument("--output-dir", type=str, default="outputs/memrae")
@@ -232,6 +238,7 @@ def main() -> None:
             episodes,
             block_size=cfg.memory.block_size,
             tbptt_blocks=args.tbptt_blocks,
+            full_sequence=args.full_sequence,
         )
         if step == 1 or step % 10 == 0 or step == args.steps:
             print(json.dumps({"step": step, **stats}))

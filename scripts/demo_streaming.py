@@ -66,7 +66,7 @@ def run_demo(args: argparse.Namespace) -> None:
     model = MemRAE(backbone, cfg.memory).to(device)
     if args.checkpoint is not None:
         ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-        state = ckpt.get("ema_model", ckpt.get("model", ckpt))
+        state = ckpt.get("ema_model", ckpt.get("ema_state", ckpt.get("model", ckpt)))
         model.load_state_dict(state, strict=True)
 
     runner = StreamingBlockRunner(

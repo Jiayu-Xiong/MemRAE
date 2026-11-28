@@ -14,11 +14,15 @@ from memrae import (
     WDiTDecoder,
     apply_canonical,
     causal_warmup_normalize,
+    compute_metrics,
+    compute_psnr,
+    compute_ssim,
     ray_maps,
     rescale_intrinsics,
     scale_sd3_latents,
     tiny_config,
     unscale_sd3_latents,
+    valid_image_loss,
 )
 
 
@@ -234,3 +238,41 @@ def test_wdit_shifted_flow_and_vae_scaling() -> None:
     sampled = dit.sample(w, rays[:1], steps=3, seed=42)
     assert clean.shape == (1, 16, 34, 60)
     assert sampled.shape == (1, 16, 34, 60)
+
+
+class _TinyLPIPS(nn.Module):
+    def __init__(self) -> None:
+        super().__init__()
+        self.scaling_layer = nn.Identity()
+        self.lins = nn.ModuleList([nn.Conv2d(3, 1, kernel_size=1, bias=False) for _ in range(5)])
+        for lin in self.lins:
+            nn.init.constant_(lin.weight, 1.0 / 3.0)
+
+    def net(self, x: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        return tuple(x for _ in range(5))
+
+    def forward(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        out = x.new_zeros(x.shape[0])
+        for lin, a, b in zip(self.lins, self.net(self.scaling_layer(x)), self.net(self.scaling_layer(y))):
+            a = a / (torch.linalg.vector_norm(a, dim=1, keepdim=True) + 1e-10)
+            b = b / (torch.linalg.vector_norm(b, dim=1, keepdim=True) + 1e-10)
+            out = out + lin((a - b).square()).mean((1, 2, 3))
+        return out
+
+
+def test_metrics_and_valid_image_loss() -> None:
+    torch.manual_seed(0)
+    target = torch.rand(2, 3, 272, 480)
+    pred = (target + 0.05 * torch.randn_like(target)).clamp(0.0, 1.0)
+    perc = _TinyLPIPS().eval()
+
+    # Padding rows [270:272] must not affect 480x270 metrics or loss.
+    pred_pad = pred.clone()
+    pred_pad[:, :, 270:, :] = 1.0 - pred_pad[:, :, 270:, :]
+    assert torch.allclose(compute_psnr(pred, target), compute_psnr(pred_pad, target))
+    assert torch.allclose(compute_ssim(pred, target), compute_ssim(pred_pad, target))
+    assert torch.allclose(compute_ssim(target, target), torch.ones(2, dtype=torch.float64), atol=1e-12)
+
+    m = compute_metrics(pred, target, perceptual=perc)
+    loss_dict = valid_image_loss(pred, target, perc)
+    assert abs(m["lpips"] - float(loss_dict["lpips"].item())) < 1e-6

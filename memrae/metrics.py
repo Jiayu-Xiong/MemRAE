@@ -40,6 +40,7 @@ def compute_metrics(prediction: torch.Tensor, target: torch.Tensor, perceptual=N
     out = {"psnr": psnr, "ssim": ssim}
     if perceptual is not None:
         x, y = crop_pair(prediction, target)
-        lpips = float(perceptual(x * 2.0 - 1.0, y * 2.0 - 1.0).mean().item())
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            lpips = float(perceptual(x * 2.0 - 1.0, y * 2.0 - 1.0).mean().item())
         out["lpips"] = lpips
     return out

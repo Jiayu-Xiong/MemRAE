@@ -43,11 +43,14 @@ def valid_image_loss(
     """Compute valid-area weighted L1 + perceptual loss (Eq. 15)."""
     pred, truth, weight = prepare_valid_images(prediction, target, mask)
     l1_per_image = ((pred - truth).abs() * weight).sum((1, 2, 3)) / (weight.sum((1, 2, 3)) * 3).clamp_min(1.0)
+    linear_layers = getattr(perceptual, "lins", getattr(perceptual, "linear", None))
+    if linear_layers is None:
+        raise AttributeError("Expected LPIPS module exposing `.lins` (lpips) or `.linear`")
     with torch.autocast(device_type=pred.device.type, enabled=False):
         pred_features = perceptual.net(perceptual.scaling_layer(pred * 2.0 - 1.0))
         target_features = perceptual.net(perceptual.scaling_layer(truth * 2.0 - 1.0))
         lpips_per_image = pred.new_zeros(pred.shape[0])
-        for linear, left, right in zip(perceptual.linear, pred_features, target_features):
+        for linear, left, right in zip(linear_layers, pred_features, target_features):
             left = left.float() / (torch.linalg.vector_norm(left.float(), dim=1, keepdim=True) + 1e-10)
             right = right.float() / (torch.linalg.vector_norm(right.float(), dim=1, keepdim=True) + 1e-10)
             dist = linear((left - right).square())

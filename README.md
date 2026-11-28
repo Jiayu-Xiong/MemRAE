@@ -6,6 +6,7 @@
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.4+](https://img.shields.io/badge/PyTorch-2.4%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Checkpoints](https://img.shields.io/badge/Checkpoints-Google%20Drive-34A853?logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1wTIZhXejbFqyQ9l_HxkdZ2db0aZavins?usp=sharing)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 [Overview](#overview) · [Configurations](#model-configurations) · [Installation](#installation) · [Checkpoints](#pretrained-checkpoints) · [Quick Start](#quick-start) · [Training](#training) · [Python API](#python-api) · [Citation](#citation)
@@ -78,14 +79,14 @@ pip install -e ".[lpips,dit,dev]"
 
 ## Pretrained Checkpoints
 
-Release EMA checkpoints:
+All release EMA checkpoints are hosted in the [Google Drive folder](https://drive.google.com/drive/folders/1wTIZhXejbFqyQ9l_HxkdZ2db0aZavins?usp=sharing):
 
 | Checkpoint | Config | Description | Size | SHA-256 (prefix) | Download |
 | :--- | :--- | :--- | ---: | :--- | :---: |
-| `memrae_16l_pretrained_6k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (pretrained backbone init, 6k EMA) | 780.1 MiB | `a285d6d3adc09364` | *Coming soon* |
-| `memrae_16l_randneck_3k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (random neck init, 3k EMA) | 780.1 MiB | `09ab5755adc00a66` | *Coming soon* |
-| `memrae_16l_randneck_4k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (random neck init, 4k EMA) | 780.1 MiB | `84d06e1a7bc97214` | *Coming soon* |
-| `memrae_w2dit_sd35_12k_ema.pt` | `configs/w2dit_sd35.yaml` | $W \rightarrow \text{SD3.5 DiT}$ (12k EMA) | 5,616.9 MiB | `a322a5c9c502c4bb` | *Coming soon* |
+| `memrae_16l_pretrained_6k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (pretrained backbone init, 6k EMA) | 780.1 MiB | `a285d6d3adc09364` | [Google Drive](https://drive.google.com/file/d/1baOW7_R0MJRqK-3g8xXs8D4aVge5ZOVo/view?usp=sharing) |
+| `memrae_16l_randneck_3k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (random neck init, 3k EMA) | 780.1 MiB | `09ab5755adc00a66` | [Google Drive](https://drive.google.com/file/d/1UZabEP-UK-EREFK1i0ZODSCQ9U4-Tp1I/view?usp=sharing) |
+| `memrae_16l_randneck_4k_ema.pt` | `configs/memrae_16l.yaml` | 16L MemRAE (random neck init, 4k EMA) | 780.1 MiB | `84d06e1a7bc97214` | [Google Drive](https://drive.google.com/file/d/1Ppue5o2xW3Y18WbHFCGUJpuw29TyHC6X/view?usp=sharing) |
+| `memrae_w2dit_sd35_12k_ema.pt` | `configs/w2dit_sd35.yaml` | $W \rightarrow \text{SD3.5 DiT}$ (12k EMA) | 5,616.9 MiB | `a322a5c9c502c4bb` | [Google Drive](https://drive.google.com/file/d/16UvwK1Lmg1jWHytWIfAYjBcEXeiDSjfc/view?usp=sharing) |
 
 > **Loading note:** MemRAE checkpoints store EMA weights under `"ema_model"` (handled automatically by `scripts/demo_streaming.py` and `scripts/train_memrae.py`). The DiT EMA checkpoint stores weights under `"state"` and loads into `WDiTDecoder` via `torch.load(..., map_location="cpu", weights_only=False)["state"]`.
 

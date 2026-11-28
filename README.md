@@ -8,7 +8,7 @@
 [![PyTorch 2.4+](https://img.shields.io/badge/PyTorch-2.4%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-[Why MemRAE?](#why-memrae) · [Overview](#overview) · [Configurations](#model-configurations) · [Installation](#installation) · [Checkpoints](#pretrained-checkpoints) · [Quick Start](#quick-start) · [Training](#training) · [Python API](#python-api) · [Citation](#citation)
+[Overview](#overview) · [Configurations](#model-configurations) · [Installation](#installation) · [Checkpoints](#pretrained-checkpoints) · [Quick Start](#quick-start) · [Training](#training) · [Python API](#python-api) · [Citation](#citation)
 
 </div>
 
@@ -18,17 +18,7 @@ Official PyTorch implementation of **Short–Long Memory Cooperation for Streami
 
 MemRAE decouples continual scene integration from persistent long-horizon storage by pairing a fixed-size, directly renderable **short-term working latent** ($W_t$) with a capacity-bounded **long-term geometric patch bank** ($\mathcal{M}_t$), enabling causal streaming 3D reconstruction with horizon-independent novel-view query latency.
 
-## Why MemRAE?
-
-Streaming 3D scene reconstruction has traditionally forced a sharp trade-off between two paradigms:
-
-| Paradigm | Long-Horizon Retention | Novel-View Query Cost | Failure Mode |
-| :--- | :--- | :--- | :--- |
-| **Purely compressed state** (fixed recurrent latent only) | Limited — older geometry is gradually overwritten | Constant ($O(1)$) | Drift & forgetting on long trajectories and viewpoint revisits |
-| **Purely query-time retrieval** (raw frame / patch bank queried per view) | High — retains past observations | Scales with history / retrieval overhead per query | Growing memory footprint & query latency as streams lengthen |
-| **MemRAE (Short–Long Cooperation)** | **High** — persistent bounded bank $\mathcal{M}_t$ recalls past geometry on demand | **Constant ($O(1)$)** — novel views decode $W_t$ read-only | **New frontier: higher fidelity than compressed-only, higher query efficiency than retrieval-at-query** |
-
-**When MemRAE is irreplaceable:** Any long-horizon online 3D setting that simultaneously demands **persistent memory across distant revisits / loop closures** and **strict, horizon-independent query latency** (e.g., interactive streaming rendering, real-time spatial exploration, or embodied perception under fixed compute and memory budgets). By absorbing recalled historical evidence into $W_t$ at block boundaries while keeping novel-view rendering strictly read-only on $W_t$, MemRAE occupies a distinct operating regime that neither purely compressed states nor query-time retrieval pipelines can match alone.
+**A new fidelity–efficiency trade-off.** MemRAE targets long-horizon online 3D settings—such as interactive streaming rendering, continuous spatial exploration, and embodied perception—that simultaneously demand persistent recall across distant revisits and strict, horizon-independent query latency. In this regime, it achieves higher long-horizon fidelity than purely compressed recurrent states (which gradually overwrite distant geometry) and higher query efficiency than retrieval-at-query pipelines (whose query cost scales with history), because historical patches are absorbed into $W_t$ only at block boundaries while novel-view rendering stays strictly $O(1)$ read-only on $W_t$.
 
 ## Overview
 

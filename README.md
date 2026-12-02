@@ -250,11 +250,14 @@ The ViT building blocks in `memrae/layers/` are adapted from [DINO](https://gith
 ## Citation
 
 ```bibtex
-@article{xiong2026memrae(submitted, waiting for approve),
-  title   = {Short--Long Memory Cooperation for Streaming Scene Reconstruction},
-  author  = {Xiong, Jiayu and Zhang, Qi},
-  journal = {arXiv preprint},
-  year    = {2026}
+@misc{xiong2026shortlongmemorycooperationstreaming,
+      title={Short--Long Memory Cooperation for Streaming Scene Reconstruction}, 
+      author={Jiayu Xiong and Qi Zhang},
+      year={2026},
+      eprint={2611.38765},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2611.38765}, 
 }
 ```
 
